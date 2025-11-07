@@ -1,0 +1,64 @@
+# Aquí definimos todos nuestros "servicios" (contenedores)
+services:
+
+  # --- Servicio de Base de Datos (PostgreSQL) ---
+  db:
+    image: postgres:15-alpine  # Usamos una imagen oficial de Postgres
+    container_name: mi_postgres_db
+    environment:
+      # Define el usuario, contraseña y nombre de la BD que Postgres creará
+      # ¡Cámbialos por tus propios valores!
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mydb
+    ports:
+      # Expone el puerto de la BD a tu máquina local (opcional, para depurar)
+      # "puerto_en_tu_maquina:puerto_en_el_contenedor"
+      - "5432:5432"
+    volumes:
+      # Esto "guarda" los datos de tu BD en tu máquina local.
+      # Sin esto, ¡perderías todos tus datos cada vez que reinicies el contenedor!
+      - postgres_data:/var/lib/postgresql/data
+
+  # --- Servicio de Backend (Flask) ---
+  backend:
+    container_name: mi_backend
+    build:
+      # Le dice a Docker Compose dónde encontrar el Dockerfile
+      # Asume que tu backend está en una carpeta llamada 'backend'
+      context: ./backend
+      dockerfile: Dockerfile.backend
+    ports:
+      # "puerto_en_tu_maquina:puerto_en_el_contenedor"
+      # Exponemos el puerto 8000 de Gunicorn (contenedor) al puerto 5001 de tu máquina
+      - "5001:8000"
+    environment:
+      # ¡CRÍTICO! Esta es la URL de conexión a la BD.
+      # Fíjate cómo usamos el nombre del servicio 'db' como el host.
+      DATABASE_URL: "postgresql://user:password@db:5432/mydb"
+    depends_on:
+      # Le dice a Docker que no inicie el backend HASTA que el servicio 'db' esté listo
+      - db
+
+  # --- Servicio de Frontend (Next.js) ---
+# --- Servicio de Frontend (Next.js) ---
+  frontend:
+    container_name: mi_frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+      # --- AÑADIR ESTA SECCIÓN 'args' ---
+      args:
+        # Pasamos la variable de entorno AL PROCESO DE BUILD
+        NEXT_PUBLIC_API_URL: "http://localhost:5001"
+      # ---------------------------------
+    ports:
+      - "3000:3000"
+    environment:
+      # Esta variable sigue siendo necesaria para el 'runtime'
+      NEXT_PUBLIC_API_URL: "http://localhost:5001"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
